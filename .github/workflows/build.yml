@@ -25,13 +25,24 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Decode Signing Keystore
+        env:
+          BGS_KEYSTORE_BASE64: ${{ secrets.BGS_KEYSTORE_BASE64 }}
+        run: |
+          echo "$BGS_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/bgs-studio.jks"
+
+      - name: Build Signed Release APK
+        env:
+          BGS_KEYSTORE_PATH: ${{ runner.temp }}/bgs-studio.jks
+          BGS_KEYSTORE_PASSWORD: ${{ secrets.BGS_KEYSTORE_PASSWORD }}
+          BGS_KEY_ALIAS: ${{ secrets.BGS_KEY_ALIAS }}
+          BGS_KEY_PASSWORD: ${{ secrets.BGS_KEY_PASSWORD }}
+        run: gradle -p android assembleRelease --no-daemon
 
       - name: Prepare APK and Version
         id: meta
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk BGS-Art.apk
+          cp android/app/build/outputs/apk/release/app-release.apk BGS-Art.apk
           VER=$(grep -oE 'versionName = "[^"]+"' android/app/build.gradle.kts | cut -d'"' -f2)
           echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
 
@@ -45,5 +56,5 @@ jobs:
           else
             gh release create "$TAG" BGS-Art.apk \
               --title "BGS Art ${TAG}" \
-              --notes "BGS Art ${TAG} — Downloads folder with live progress & speed, 3-dot menus, and auto-update."
+              --notes "BGS Art ${TAG} — Consistent release signing for seamless in-place updates."
           fi

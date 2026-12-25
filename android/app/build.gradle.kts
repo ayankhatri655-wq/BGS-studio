@@ -11,13 +11,29 @@ android {
         applicationId = "com.bgsstudio.bgsart"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("BGS_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("BGS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BGS_KEY_ALIAS")
+                keyPassword = System.getenv("BGS_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            val ksPath = System.getenv("BGS_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -102,7 +102,7 @@ const APPS = [
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.2',
+      tag: 'v1.0.3',
       assetName: 'BGS-Art.apk',
       size: 3200000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
