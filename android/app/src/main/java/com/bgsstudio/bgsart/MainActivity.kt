@@ -313,6 +313,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun deletePermanently(downloadId: Long) {
+            cancelDownload(downloadId)
+        }
+
+        @JavascriptInterface
         fun clearCompleted() {
             runOnUiThread {
                 val metaMap = JSONObject(prefs.getString("meta", "{}") ?: "{}")

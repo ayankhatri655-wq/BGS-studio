@@ -678,6 +678,17 @@ body {
   cursor: pointer;
 }
 
+.restore-pill-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .empty-state {
   grid-column: 1 / -1;
   text-align: center;

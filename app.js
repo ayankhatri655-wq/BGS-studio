@@ -2,6 +2,7 @@ const GITHUB_OWNER = 'ayankhatri655-wq';
 const CACHE_KEY = 'bgs_art_release_cache_v1';
 const DOWNLOADED_KEY = 'bgs_art_downloaded_v1';
 const WEB_DOWNLOADS_KEY = 'bgs_art_web_downloads_v1';
+const TRASH_KEY = 'bgs_art_trash_v1';
 
 const APPS = [
   {
@@ -101,7 +102,7 @@ const APPS = [
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.1',
+      tag: 'v1.0.2',
       assetName: 'BGS-Art.apk',
       size: 3200000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
@@ -114,6 +115,7 @@ const APPS = [
 let releaseData = loadJson(CACHE_KEY, {});
 let downloadedData = loadJson(DOWNLOADED_KEY, {});
 let webDownloads = loadJson(WEB_DOWNLOADS_KEY, []);
+let trashedIds = loadJson(TRASH_KEY, []);
 let androidDownloads = [];
 let currentFilter = 'all';
 let activeAppId = null;
@@ -186,19 +188,34 @@ function getRelease(app) {
   return releaseData[app.id] || app.fallback || null;
 }
 
+function getItemKey(item) {
+  return String(item.downloadId || item.id);
+}
+
+function isDownloadedOnDevice(app) {
+  if (isAndroidBridge()) {
+    return androidDownloads.some(
+      (d) => d.appId === app.id && d.state === 'completed' && !trashedIds.includes(getItemKey(d))
+    );
+  }
+  return Boolean(downloadedData[app.id]);
+}
+
 function getAppStatus(app) {
   const rel = getRelease(app);
   const dl = downloadedData[app.id];
+  const onDevice = isDownloadedOnDevice(app);
   if (!rel || !rel.downloadUrl) {
     return { type: 'pending', label: 'No release' };
   }
-  if (dl) {
+  if (dl || onDevice) {
     const isNewer =
-      (rel.assetId && dl.assetId && dl.assetId !== rel.assetId) ||
-      dl.tag !== rel.tag;
+      dl &&
+      ((rel.assetId && dl.assetId && dl.assetId !== rel.assetId) ||
+        dl.tag !== rel.tag);
     return isNewer
       ? { type: 'update', label: 'Update' }
-      : { type: 'installed', label: 'Latest' };
+      : { type: 'installed', label: 'Downloaded' };
   }
   return { type: 'ready', label: rel.tag || 'Get' };
 }
@@ -211,7 +228,8 @@ function updateTabCounts() {
   allCount.textContent = APPS.length;
   const updateApps = APPS.filter((a) => getAppStatus(a).type === 'update');
   updatesCount.textContent = updateApps.length;
-  downloadsCount.textContent = getDownloadItems().length;
+  const visibleDownloads = getDownloadItems().filter((i) => !trashedIds.includes(getItemKey(i)));
+  downloadsCount.textContent = visibleDownloads.length;
 }
 
 function setFilter(filter) {
@@ -277,8 +295,13 @@ function renderDownloadsView() {
     return;
   }
 
-  const activeItems = items.filter((i) => i.state === 'downloading' || i.state === 'paused');
-  const completedItems = items.filter((i) => i.state !== 'downloading' && i.state !== 'paused');
+  const activeItems = items.filter(
+    (i) => (i.state === 'downloading' || i.state === 'paused') && !trashedIds.includes(getItemKey(i))
+  );
+  const completedItems = items.filter(
+    (i) => i.state !== 'downloading' && i.state !== 'paused' && !trashedIds.includes(getItemKey(i))
+  );
+  const trashedItems = items.filter((i) => trashedIds.includes(getItemKey(i)));
 
   if (activeItems.length > 0) {
     const title = document.createElement('h3');
@@ -288,24 +311,36 @@ function renderDownloadsView() {
 
     const list = document.createElement('div');
     list.className = 'download-list';
-    activeItems.forEach((item) => list.appendChild(createDownloadRow(item, true)));
+    activeItems.forEach((item) => list.appendChild(createDownloadRow(item, true, false)));
     downloadsView.appendChild(list);
   }
 
   if (completedItems.length > 0) {
     const title = document.createElement('h3');
     title.className = 'downloads-section-title';
-    title.textContent = `Downloaded (${completedItems.length})`;
+    title.textContent = `Downloaded on Device (${completedItems.length})`;
     downloadsView.appendChild(title);
 
     const list = document.createElement('div');
     list.className = 'download-list';
-    completedItems.forEach((item) => list.appendChild(createDownloadRow(item, false)));
+    completedItems.forEach((item) => list.appendChild(createDownloadRow(item, false, false)));
+    downloadsView.appendChild(list);
+  }
+
+  if (trashedItems.length > 0) {
+    const title = document.createElement('h3');
+    title.className = 'downloads-section-title';
+    title.textContent = `Trash (${trashedItems.length})`;
+    downloadsView.appendChild(title);
+
+    const list = document.createElement('div');
+    list.className = 'download-list';
+    trashedItems.forEach((item) => list.appendChild(createDownloadRow(item, false, true)));
     downloadsView.appendChild(list);
   }
 }
 
-function createDownloadRow(item, isActive) {
+function createDownloadRow(item, isActive, isTrashed) {
   const app = APPS.find((a) => a.id === item.appId) || {
     id: item.appId,
     name: item.fileName || 'APK Download',
@@ -317,7 +352,7 @@ function createDownloadRow(item, isActive) {
   const total = item.total || 0;
   const bytes = item.bytes || 0;
   const pct = total > 0 ? Math.min(100, Math.round((bytes / total) * 100)) : 0;
-  const rowId = String(item.downloadId || item.id);
+  const rowId = getItemKey(item);
   const menuOpen = openItemMenuId === rowId;
 
   const row = document.createElement('div');
@@ -327,7 +362,21 @@ function createDownloadRow(item, isActive) {
     ? `${formatBytes(bytes)} / ${total > 0 ? formatBytes(total) : '—'} • ${pct}%`
     : item.state === 'failed'
       ? 'Download failed'
-      : `${formatBytes(total || bytes)} • Saved in Downloads/${item.fileName}`;
+      : isTrashed
+        ? `${formatBytes(total || bytes)} • In Trash`
+        : `${formatBytes(total || bytes)} • Downloaded in Downloads/${item.fileName}`;
+
+  const itemMenuHtml = isActive
+    ? `<button class="menu-item danger" data-item-action="cancel" type="button">Cancel Download</button>`
+    : isTrashed
+      ? `<button class="menu-item" data-item-action="restore" type="button">Restore</button>
+         <button class="menu-item danger" data-item-action="delete" type="button">Delete Permanently</button>`
+      : `${isAndroidBridge() && item.state === 'completed' ? `<button class="menu-item" data-item-action="install" type="button">Install APK</button>` : ''}
+         <button class="menu-item" data-item-action="redownload" type="button">Re-download</button>
+         <button class="menu-item" data-item-action="repo" type="button">Open GitHub Release</button>
+         <div class="menu-divider"></div>
+         <button class="menu-item" data-item-action="trash" type="button">Move to Trash</button>
+         <button class="menu-item danger" data-item-action="delete" type="button">Delete Permanently</button>`;
 
   row.innerHTML = `
     <div class="download-item-icon">
@@ -342,7 +391,8 @@ function createDownloadRow(item, isActive) {
       ${isActive ? `<div class="progress-track"><div class="progress-fill" style="width: ${pct}%"></div></div>` : ''}
     </div>
     <div class="download-item-actions">
-      ${!isActive && item.state === 'completed' && isAndroidBridge() ? `<button class="install-pill-btn" type="button">Install</button>` : ''}
+      ${!isActive && !isTrashed && item.state === 'completed' && isAndroidBridge() ? `<button class="install-pill-btn" type="button">Install</button>` : ''}
+      ${isTrashed ? `<button class="restore-pill-btn" type="button">Restore</button>` : ''}
       <div class="menu-anchor">
         <button class="icon-btn item-more-btn" type="button" aria-label="Options">
           <svg viewBox="0 0 24 24" fill="currentColor">
@@ -352,13 +402,7 @@ function createDownloadRow(item, isActive) {
           </svg>
         </button>
         <div class="dropdown-menu ${menuOpen ? '' : 'hidden'}" role="menu">
-          ${isActive
-            ? `<button class="menu-item danger" data-item-action="cancel" type="button">Cancel Download</button>`
-            : `${isAndroidBridge() && item.state === 'completed' ? `<button class="menu-item" data-item-action="install" type="button">Install APK</button>` : ''}
-               <button class="menu-item" data-item-action="redownload" type="button">Re-download</button>
-               <button class="menu-item" data-item-action="repo" type="button">Open GitHub Release</button>
-               <button class="menu-item danger" data-item-action="remove" type="button">Remove from List</button>`
-          }
+          ${itemMenuHtml}
         </div>
       </div>
     </div>
@@ -369,6 +413,11 @@ function createDownloadRow(item, isActive) {
     installBtn.addEventListener('click', () => {
       if (isAndroidBridge()) window.BgsAndroid.installDownload(item.downloadId);
     });
+  }
+
+  const restoreBtn = row.querySelector('.restore-pill-btn');
+  if (restoreBtn) {
+    restoreBtn.addEventListener('click', () => handleDownloadItemAction('restore', item, app));
   }
 
   const moreItemBtn = row.querySelector('.item-more-btn');
@@ -390,14 +439,41 @@ function createDownloadRow(item, isActive) {
 }
 
 function handleDownloadItemAction(action, item, app) {
-  if (action === 'cancel' || action === 'remove') {
+  const key = getItemKey(item);
+  if (action === 'trash') {
+    if (!trashedIds.includes(key)) {
+      trashedIds.push(key);
+      saveJson(TRASH_KEY, trashedIds);
+    }
+    showToast('Moved to Trash');
+    renderCurrentView();
+    return;
+  }
+  if (action === 'restore') {
+    trashedIds = trashedIds.filter((id) => id !== key);
+    saveJson(TRASH_KEY, trashedIds);
+    showToast('Restored from Trash');
+    renderCurrentView();
+    return;
+  }
+  if (action === 'cancel' || action === 'delete') {
+    trashedIds = trashedIds.filter((id) => id !== key);
+    saveJson(TRASH_KEY, trashedIds);
     if (isAndroidBridge()) {
-      window.BgsAndroid.cancelDownload(item.downloadId);
+      if (action === 'delete' && window.BgsAndroid.deletePermanently) {
+        window.BgsAndroid.deletePermanently(item.downloadId);
+      } else {
+        window.BgsAndroid.cancelDownload(item.downloadId);
+      }
     } else {
       webDownloads = webDownloads.filter((d) => d.id !== item.id);
       saveJson(WEB_DOWNLOADS_KEY, webDownloads);
     }
-    showToast(action === 'cancel' ? 'Download cancelled' : 'Removed from downloads');
+    if (downloadedData[app.id]) {
+      delete downloadedData[app.id];
+      saveJson(DOWNLOADED_KEY, downloadedData);
+    }
+    showToast(action === 'cancel' ? 'Download cancelled' : 'Deleted permanently');
     renderCurrentView();
     return;
   }
@@ -502,7 +578,7 @@ function startAppDownload(appId) {
     a.remove();
   }
 
-  renderCurrentView();
+  setFilter('downloads');
   showToast(`Downloading ${fileName}...`);
 }
 
