@@ -703,6 +703,12 @@ moreMenu.querySelectorAll('.menu-item').forEach((item) => {
     const action = item.dataset.action;
     if (action === 'check-updates') {
       syncAllReleases(true);
+    } else if (action === 'update-settings') {
+      if (isAndroidBridge() && window.BgsAndroid.openUpdateSettings) {
+        window.BgsAndroid.openUpdateSettings();
+      } else {
+        setFilter('updates');
+      }
     } else if (action === 'open-downloads') {
       setFilter('downloads');
     } else if (action === 'clear-downloads') {

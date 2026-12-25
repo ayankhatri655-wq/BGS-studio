@@ -21,6 +21,8 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import com.bgs.updater.AppUpdateManager
+import com.bgs.updater.UpdateConfig
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -113,6 +115,16 @@ class MainActivity : AppCompatActivity() {
         try {
             cm.registerDefaultNetworkCallback(networkCallback)
         } catch (_: Exception) {}
+
+        AppUpdateManager.checkOnFreshLaunch(
+            this,
+            this,
+            UpdateConfig(
+                owner = "ayankhatri655-wq",
+                repo = "BGS-studio",
+                appName = "BGS Art"
+            )
+        )
     }
 
     override fun onResume() {
@@ -361,6 +373,20 @@ class MainActivity : AppCompatActivity() {
                 }
                 prefs.edit().putString("meta", metaMap.toString()).apply()
                 pushDownloadsToWeb()
+            }
+        }
+
+        @JavascriptInterface
+        fun openUpdateSettings() {
+            runOnUiThread {
+                AppUpdateManager.openSettings(
+                    this@MainActivity,
+                    UpdateConfig(
+                        owner = "ayankhatri655-wq",
+                        repo = "BGS-studio",
+                        appName = "BGS Art"
+                    )
+                )
             }
         }
 
