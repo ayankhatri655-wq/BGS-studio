@@ -93,6 +93,21 @@ const APPS = [
     },
     gradient: 'linear-gradient(135deg, #14b8a6, #0d9488)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+  },
+  {
+    id: 'bgs-art',
+    name: 'BGS Art',
+    repo: 'BGS-studio',
+    category: 'App Hub',
+    description: 'Official BGS Studio app hub & updater.',
+    fallback: {
+      tag: 'v1.0.1',
+      assetName: 'BGS-Art.apk',
+      size: 3200000,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
+    },
+    gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 9h4a2 2 0 0 1 0 4H9V9z"/><path d="M9 13h4.5a2 2 0 0 1 0 4H9v-4z"/></svg>`
   }
 ];
 

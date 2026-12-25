@@ -28,17 +28,22 @@ jobs:
       - name: Build Debug APK
         run: gradle -p android assembleDebug --no-daemon
 
-      - name: Prepare APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk BGS-Art.apk
+      - name: Prepare APK and Version
+        id: meta
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk BGS-Art.apk
+          VER=$(grep -oE 'versionName = "[^"]+"' android/app/build.gradle.kts | cut -d'"' -f2)
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
 
-      - name: Publish v1.0.0 Release
+      - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 BGS-Art.apk --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" BGS-Art.apk --clobber
           else
-            gh release create v1.0.0 BGS-Art.apk \
-              --title "BGS Art v1.0.0" \
-              --notes "Initial Android release of BGS Art (BGS Studio App Hub)."
+            gh release create "$TAG" BGS-Art.apk \
+              --title "BGS Art ${TAG}" \
+              --notes "BGS Art ${TAG} — Downloads folder with live progress & speed, 3-dot menus, and auto-update."
           fi

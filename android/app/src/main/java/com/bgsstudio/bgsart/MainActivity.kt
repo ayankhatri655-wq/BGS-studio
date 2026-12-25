@@ -160,6 +160,7 @@ class MainActivity : AppCompatActivity() {
             "video" in text -> "bgs-video"
             "reader" in text -> "bgs-reader"
             "status" in text -> "bgs-status-saver"
+            "bgs-art" in text || "bgs_art" in text || "studio" in text -> "bgs-art"
             else -> "unknown"
         }
     }
