@@ -96,13 +96,28 @@ const APPS = [
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
   },
   {
+    id: 'cadence',
+    name: 'Cadence',
+    repo: 'Regain',
+    category: 'Focus',
+    description: 'Stay focused, build habits, and regain your time.',
+    fallback: {
+      tag: 'v1.0.1',
+      assetName: 'Cadence.apk',
+      size: 15000000,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/Regain/releases/latest/download/Cadence.apk'
+    },
+    gradient: 'linear-gradient(135deg, #f59e0b, #d97706)',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
+  },
+  {
     id: 'bgs-art',
     name: 'BGS Art',
     repo: 'BGS-studio',
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.3',
+      tag: 'v1.0.5',
       assetName: 'BGS-Art.apk',
       size: 3200000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
