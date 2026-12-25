@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             loadsImagesAutomatically = true
+            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -44,28 +45,17 @@ class MainActivity : AppCompatActivity() {
                 if (url.startsWith(appUrl)) {
                     return false
                 }
+                if (url.endsWith(".apk", ignoreCase = true)) {
+                    startApkDownload(url, null, null, "application/vnd.android.package-archive")
+                    return true
+                }
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 return true
             }
         }
 
         webView.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            try {
-                val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                val dmRequest = DownloadManager.Request(Uri.parse(url)).apply {
-                    setMimeType(mimeType ?: "application/vnd.android.package-archive")
-                    addRequestHeader("User-Agent", userAgent)
-                    setTitle(fileName)
-                    setDescription("Downloading via BGS Art")
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                }
-                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                dm.enqueue(dmRequest)
-                Toast.makeText(this, "Downloading $fileName...", Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }
+            startApkDownload(url, userAgent, contentDisposition, mimeType)
         })
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -80,5 +70,36 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl(appUrl)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.evaluateJavascript("if (window.syncAllReleases) window.syncAllReleases(false);", null)
+    }
+
+    private fun startApkDownload(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        try {
+            val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            val dmRequest = DownloadManager.Request(Uri.parse(url)).apply {
+                setMimeType(mimeType ?: "application/vnd.android.package-archive")
+                if (!userAgent.isNullOrBlank()) {
+                    addRequestHeader("User-Agent", userAgent)
+                }
+                setTitle(fileName)
+                setDescription("Downloading via BGS Art")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            }
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.enqueue(dmRequest)
+            Toast.makeText(this, "Downloading $fileName...", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
     }
 }

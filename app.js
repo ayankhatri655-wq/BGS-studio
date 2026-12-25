@@ -9,6 +9,12 @@ const APPS = [
     repo: 'Bulky',
     category: 'Utility',
     description: 'Bulk tools & productivity companion app.',
+    fallback: {
+      tag: 'latest',
+      assetName: 'Bulky.apk',
+      size: 31650231,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/Bulky/releases/latest/download/Bulky.apk'
+    },
     gradient: 'linear-gradient(135deg, #f97316, #ea580c)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`
   },
@@ -18,6 +24,12 @@ const APPS = [
     repo: 'Digital-delay-experiment-',
     category: 'Audio',
     description: 'Real-time digital audio delay & FX experiment.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'DigitalDelayMAX.apk',
+      size: 8038238,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/Digital-delay-experiment-/releases/latest/download/DigitalDelayMAX.apk'
+    },
     gradient: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h2l3-7 4 14 3-9 2 4h6"/></svg>`
   },
@@ -27,6 +39,12 @@ const APPS = [
     repo: 'Object-remover',
     category: 'Photo AI',
     description: 'Remove unwanted objects cleanly from photos.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'Object-Remover.apk',
+      size: 300118704,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/Object-remover/releases/latest/download/Object-Remover.apk'
+    },
     gradient: 'linear-gradient(135deg, #ec4899, #be185d)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 3.9L18 8.8l-3 2.9.7 4.1L12 13.8l-3.7 2 .7-4.1-3-2.9 4.1-.9L12 3z"/><path d="M5 19l4-4"/><path d="M19 19l-4-4"/></svg>`
   },
@@ -36,6 +54,12 @@ const APPS = [
     repo: 'BGS-video',
     category: 'Media',
     description: 'Smooth video player & media toolkit.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'BGS-Video.apk',
+      size: 223073461,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-video/releases/latest/download/BGS-Video.apk'
+    },
     gradient: 'linear-gradient(135deg, #06b6d4, #2563eb)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor"/></svg>`
   },
@@ -45,6 +69,12 @@ const APPS = [
     repo: 'BGS-reader',
     category: 'Reading',
     description: 'Fast, distraction-free document & book reader.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'BGS-Reader.apk',
+      size: 74132473,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-reader/releases/latest/download/BGS-Reader.apk'
+    },
     gradient: 'linear-gradient(135deg, #10b981, #059669)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`
   },
@@ -54,6 +84,12 @@ const APPS = [
     repo: 'BGS-status-saver',
     category: 'Social',
     description: 'Save and organize statuses in one tap.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'BGS-Status-Saver.apk',
+      size: 22205345,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-status-saver/releases/latest/download/BGS-Status-Saver.apk'
+    },
     gradient: 'linear-gradient(135deg, #14b8a6, #0d9488)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
   }
@@ -110,14 +146,20 @@ function showToast(msg) {
   showToast._timer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
 }
 
+function getRelease(app) {
+  return releaseData[app.id] || app.fallback || null;
+}
+
 function getAppStatus(app) {
-  const rel = releaseData[app.id];
+  const rel = getRelease(app);
   const dl = downloadedData[app.id];
   if (!rel || !rel.downloadUrl) {
     return { type: 'pending', label: 'No release' };
   }
   if (dl) {
-    const isNewer = dl.assetId !== rel.assetId || dl.tag !== rel.tag;
+    const isNewer =
+      (rel.assetId && dl.assetId && dl.assetId !== rel.assetId) ||
+      dl.tag !== rel.tag;
     return isNewer
       ? { type: 'update', label: 'Update' }
       : { type: 'installed', label: 'Latest' };
@@ -139,7 +181,7 @@ function renderGrid() {
   }
 
   for (const app of list) {
-    const rel = releaseData[app.id];
+    const rel = getRelease(app);
     const status = getAppStatus(app);
     const card = document.createElement('button');
     card.type = 'button';
@@ -160,7 +202,7 @@ function openModal(appId) {
   if (!app) return;
   activeAppId = appId;
 
-  const rel = releaseData[app.id];
+  const rel = getRelease(app);
   const status = getAppStatus(app);
 
   document.getElementById('modalIcon').innerHTML =
@@ -210,11 +252,12 @@ function closeModal() {
 
 document.getElementById('downloadBtn').addEventListener('click', () => {
   if (!activeAppId) return;
-  const rel = releaseData[activeAppId];
+  const app = APPS.find((a) => a.id === activeAppId);
+  const rel = app ? getRelease(app) : null;
   if (!rel || !rel.downloadUrl) return;
   downloadedData[activeAppId] = {
     tag: rel.tag,
-    assetId: rel.assetId,
+    assetId: rel.assetId || null,
     downloadedAt: new Date().toISOString()
   };
   saveJson(DOWNLOADED_KEY, downloadedData);
@@ -246,6 +289,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
 async function fetchLatestRelease(app) {
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${app.repo}/releases/latest`;
   const res = await fetch(url, {
+    cache: 'no-store',
     headers: { Accept: 'application/vnd.github+json' }
   });
   if (!res.ok) return null;
@@ -266,6 +310,11 @@ async function fetchLatestRelease(app) {
 }
 
 async function syncAllReleases(manual = false) {
+  if (!navigator.onLine) {
+    syncStatus.textContent = 'Offline • showing saved versions';
+    return;
+  }
+
   refreshBtn.classList.add('spinning');
   syncStatus.textContent = 'Checking GitHub releases...';
 
@@ -296,6 +345,22 @@ async function syncAllReleases(manual = false) {
 }
 
 refreshBtn.addEventListener('click', () => syncAllReleases(true));
+window.syncAllReleases = syncAllReleases;
+
+window.addEventListener('online', () => {
+  showToast('Connected to internet — checking for updates');
+  syncAllReleases(false);
+});
+
+window.addEventListener('offline', () => {
+  syncStatus.textContent = 'Offline • showing saved versions';
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && navigator.onLine) {
+    syncAllReleases(false);
+  }
+});
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
