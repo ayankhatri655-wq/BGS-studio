@@ -5,6 +5,17 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <queries>
+        <package android:name="com.bgsstudio.bgsart" />
+        <package android:name="com.bgs.statussaver" />
+        <package android:name="com.digitaldelay.max" />
+        <package android:name="com.ayan.objectremover" />
+        <package android:name="com.viddrop.app" />
+        <package android:name="com.bgs.reader" />
+        <package android:name="com.bgs.reader.debug" />
+        <package android:name="com.cadence.focus" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"

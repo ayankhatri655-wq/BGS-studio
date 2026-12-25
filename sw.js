@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bgs-art-v4';
+const CACHE_NAME = 'bgs-art-v5';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', (event) => {

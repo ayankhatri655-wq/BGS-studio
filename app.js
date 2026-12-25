@@ -117,7 +117,7 @@ const APPS = [
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.5',
+      tag: 'v1.0.6',
       assetName: 'BGS-Art.apk',
       size: 3200000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
@@ -149,7 +149,44 @@ const aboutBackdrop = document.getElementById('aboutBackdrop');
 const closeAboutBtn = document.getElementById('closeAboutBtn');
 const moreBtn = document.getElementById('moreBtn');
 const moreMenu = document.getElementById('moreMenu');
+const globalUpdateBanner = document.getElementById('globalUpdateBanner');
+const globalUpdateMsg = document.getElementById('globalUpdateMsg');
+const viewUpdatesBtn = document.getElementById('viewUpdatesBtn');
 const toastEl = document.getElementById('toast');
+
+let deviceInstalledVersions = {};
+
+function refreshDeviceInstalledApps() {
+  if (isAndroidBridge() && window.BgsAndroid.getInstalledApps) {
+    try {
+      deviceInstalledVersions = JSON.parse(window.BgsAndroid.getInstalledApps()) || {};
+    } catch {
+      deviceInstalledVersions = {};
+    }
+  }
+}
+
+function normalizeVer(v) {
+  return String(v || '')
+    .replace(/^v/i, '')
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map(Number);
+}
+
+function isRemoteVersionNewer(installedVer, remoteTag) {
+  const a = normalizeVer(installedVer);
+  const b = normalizeVer(remoteTag);
+  if (a.length === 0 || b.length === 0) return false;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const av = a[i] || 0;
+    const bv = b[i] || 0;
+    if (bv > av) return true;
+    if (bv < av) return false;
+  }
+  return false;
+}
 
 function isAndroidBridge() {
   return typeof window.BgsAndroid !== 'undefined' && window.BgsAndroid !== null;
@@ -208,6 +245,7 @@ function getItemKey(item) {
 }
 
 function isDownloadedOnDevice(app) {
+  if (deviceInstalledVersions[app.id]) return true;
   if (isAndroidBridge()) {
     return androidDownloads.some(
       (d) => d.appId === app.id && d.state === 'completed' && !trashedIds.includes(getItemKey(d))
@@ -219,9 +257,16 @@ function isDownloadedOnDevice(app) {
 function getAppStatus(app) {
   const rel = getRelease(app);
   const dl = downloadedData[app.id];
+  const installedVer = deviceInstalledVersions[app.id];
   const onDevice = isDownloadedOnDevice(app);
   if (!rel || !rel.downloadUrl) {
     return { type: 'pending', label: 'No release' };
+  }
+  if (installedVer) {
+    if (isRemoteVersionNewer(installedVer, rel.tag)) {
+      return { type: 'update', label: 'Update' };
+    }
+    return { type: 'installed', label: 'Installed' };
   }
   if (dl || onDevice) {
     const isNewer =
@@ -245,6 +290,16 @@ function updateTabCounts() {
   updatesCount.textContent = updateApps.length;
   const visibleDownloads = getDownloadItems().filter((i) => !trashedIds.includes(getItemKey(i)));
   downloadsCount.textContent = visibleDownloads.length;
+
+  if (updateApps.length > 0 && currentFilter !== 'downloads') {
+    globalUpdateMsg.textContent =
+      updateApps.length === 1
+        ? `Update available for ${updateApps[0].name}`
+        : `${updateApps.length} app updates available`;
+    globalUpdateBanner.classList.remove('hidden');
+  } else {
+    globalUpdateBanner.classList.add('hidden');
+  }
 }
 
 function setFilter(filter) {
@@ -670,6 +725,8 @@ moreMenu.querySelectorAll('.menu-item').forEach((item) => {
   });
 });
 
+viewUpdatesBtn.addEventListener('click', () => setFilter('updates'));
+
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => setFilter(tab.dataset.filter));
 });
@@ -698,8 +755,10 @@ async function fetchLatestRelease(app) {
 }
 
 async function syncAllReleases(manual = false) {
+  refreshDeviceInstalledApps();
   if (!navigator.onLine) {
     syncStatus.textContent = 'Offline • showing saved versions';
+    renderCurrentView();
     return;
   }
 
@@ -762,6 +821,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+refreshDeviceInstalledApps();
 renderCurrentView();
 syncAllReleases(false);
 if (isAndroidBridge()) {

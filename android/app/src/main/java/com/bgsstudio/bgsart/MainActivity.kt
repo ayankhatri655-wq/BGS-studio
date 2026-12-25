@@ -365,6 +365,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getInstalledApps(): String {
+            val pkgs = mapOf(
+                "bgs-art" to listOf("com.bgsstudio.bgsart"),
+                "bgs-status-saver" to listOf("com.bgs.statussaver"),
+                "digital-delay" to listOf("com.digitaldelay.max"),
+                "object-remover" to listOf("com.ayan.objectremover"),
+                "bgs-video" to listOf("com.viddrop.app"),
+                "bgs-reader" to listOf("com.bgs.reader.debug", "com.bgs.reader"),
+                "cadence" to listOf("com.cadence.focus")
+            )
+            val result = JSONObject()
+            for ((appId, candidates) in pkgs) {
+                for (pkg in candidates) {
+                    try {
+                        val info = packageManager.getPackageInfo(pkg, 0)
+                        result.put(appId, info.versionName ?: "1.0.0")
+                        break
+                    } catch (_: Exception) {}
+                }
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
         fun installDownload(downloadId: Long) {
             runOnUiThread {
                 try {
