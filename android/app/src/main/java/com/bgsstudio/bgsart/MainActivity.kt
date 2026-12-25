@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -28,9 +30,18 @@ class MainActivity : AppCompatActivity() {
     private val appUrl = "https://ayankhatri655-wq.github.io/BGS-studio/"
     private val prefs by lazy { getSharedPreferences("bgs_art_downloads", Context.MODE_PRIVATE) }
     private val dm by lazy { getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    private val cm by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     private val handler = Handler(Looper.getMainLooper())
     private val lastBytesMap = mutableMapOf<Long, Pair<Long, Long>>() // downloadId -> (bytes, timeMs)
     private var polling = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                webView.evaluateJavascript("if (window.syncAllReleases) window.syncAllReleases(false);", null)
+            }
+        }
+    }
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -99,6 +110,9 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl(appUrl)
+        try {
+            cm.registerDefaultNetworkCallback(networkCallback)
+        } catch (_: Exception) {}
     }
 
     override fun onResume() {
@@ -110,6 +124,9 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(pollRunnable)
+        try {
+            cm.unregisterNetworkCallback(networkCallback)
+        } catch (_: Exception) {}
     }
 
     private fun startPolling() {
