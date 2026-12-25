@@ -1,6 +1,7 @@
 const GITHUB_OWNER = 'ayankhatri655-wq';
 const CACHE_KEY = 'bgs_art_release_cache_v1';
 const DOWNLOADED_KEY = 'bgs_art_downloaded_v1';
+const WEB_DOWNLOADS_KEY = 'bgs_art_web_downloads_v1';
 
 const APPS = [
   {
@@ -97,17 +98,30 @@ const APPS = [
 
 let releaseData = loadJson(CACHE_KEY, {});
 let downloadedData = loadJson(DOWNLOADED_KEY, {});
+let webDownloads = loadJson(WEB_DOWNLOADS_KEY, []);
+let androidDownloads = [];
 let currentFilter = 'all';
 let activeAppId = null;
+let openItemMenuId = null;
 
 const appGrid = document.getElementById('appGrid');
+const downloadsView = document.getElementById('downloadsView');
 const refreshBtn = document.getElementById('refreshBtn');
 const syncStatus = document.getElementById('syncStatus');
 const allCount = document.getElementById('allCount');
 const updatesCount = document.getElementById('updatesCount');
+const downloadsCount = document.getElementById('downloadsCount');
 const modalBackdrop = document.getElementById('modalBackdrop');
 const closeModalBtn = document.getElementById('closeModalBtn');
+const aboutBackdrop = document.getElementById('aboutBackdrop');
+const closeAboutBtn = document.getElementById('closeAboutBtn');
+const moreBtn = document.getElementById('moreBtn');
+const moreMenu = document.getElementById('moreMenu');
 const toastEl = document.getElementById('toast');
+
+function isAndroidBridge() {
+  return typeof window.BgsAndroid !== 'undefined' && window.BgsAndroid !== null;
+}
 
 function loadJson(key, fallback) {
   try {
@@ -127,10 +141,17 @@ function saveJson(key, value) {
 }
 
 function formatBytes(bytes) {
-  if (!bytes || Number.isNaN(bytes)) return 'Unknown';
+  if (!bytes || Number.isNaN(bytes) || bytes <= 0) return '0 KB';
   const mb = bytes / (1024 * 1024);
   if (mb >= 1) return `${mb.toFixed(1)} MB`;
-  return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function formatSpeed(bps) {
+  if (!bps || bps <= 0) return 'Connecting...';
+  const mbps = bps / (1024 * 1024);
+  if (mbps >= 1) return `${mbps.toFixed(1)} MB/s`;
+  return `${Math.max(1, Math.round(bps / 1024))} KB/s`;
 }
 
 function formatDate(iso) {
@@ -167,11 +188,42 @@ function getAppStatus(app) {
   return { type: 'ready', label: rel.tag || 'Get' };
 }
 
-function renderGrid() {
+function getDownloadItems() {
+  return isAndroidBridge() ? androidDownloads : webDownloads;
+}
+
+function updateTabCounts() {
   allCount.textContent = APPS.length;
   const updateApps = APPS.filter((a) => getAppStatus(a).type === 'update');
   updatesCount.textContent = updateApps.length;
+  downloadsCount.textContent = getDownloadItems().length;
+}
 
+function setFilter(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.tab').forEach((t) => {
+    const active = t.dataset.filter === filter;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
+  renderCurrentView();
+}
+
+function renderCurrentView() {
+  updateTabCounts();
+  if (currentFilter === 'downloads') {
+    appGrid.classList.add('hidden');
+    downloadsView.classList.remove('hidden');
+    renderDownloadsView();
+  } else {
+    downloadsView.classList.add('hidden');
+    appGrid.classList.remove('hidden');
+    renderGrid();
+  }
+}
+
+function renderGrid() {
+  const updateApps = APPS.filter((a) => getAppStatus(a).type === 'update');
   const list = currentFilter === 'updates' ? updateApps : APPS;
   appGrid.innerHTML = '';
 
@@ -194,6 +246,156 @@ function renderGrid() {
     `;
     card.addEventListener('click', () => openModal(app.id));
     appGrid.appendChild(card);
+  }
+}
+
+function renderDownloadsView() {
+  const items = [...getDownloadItems()].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+  downloadsView.innerHTML = '';
+
+  if (items.length === 0) {
+    downloadsView.innerHTML = `
+      <div class="empty-state">
+        No downloads yet. Tap any app icon to download its APK.
+      </div>
+    `;
+    return;
+  }
+
+  const activeItems = items.filter((i) => i.state === 'downloading' || i.state === 'paused');
+  const completedItems = items.filter((i) => i.state !== 'downloading' && i.state !== 'paused');
+
+  if (activeItems.length > 0) {
+    const title = document.createElement('h3');
+    title.className = 'downloads-section-title';
+    title.textContent = `Downloading (${activeItems.length})`;
+    downloadsView.appendChild(title);
+
+    const list = document.createElement('div');
+    list.className = 'download-list';
+    activeItems.forEach((item) => list.appendChild(createDownloadRow(item, true)));
+    downloadsView.appendChild(list);
+  }
+
+  if (completedItems.length > 0) {
+    const title = document.createElement('h3');
+    title.className = 'downloads-section-title';
+    title.textContent = `Downloaded (${completedItems.length})`;
+    downloadsView.appendChild(title);
+
+    const list = document.createElement('div');
+    list.className = 'download-list';
+    completedItems.forEach((item) => list.appendChild(createDownloadRow(item, false)));
+    downloadsView.appendChild(list);
+  }
+}
+
+function createDownloadRow(item, isActive) {
+  const app = APPS.find((a) => a.id === item.appId) || {
+    id: item.appId,
+    name: item.fileName || 'APK Download',
+    repo: 'BGS-studio',
+    gradient: 'linear-gradient(135deg, #38bdf8, #6366f1)',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+  };
+
+  const total = item.total || 0;
+  const bytes = item.bytes || 0;
+  const pct = total > 0 ? Math.min(100, Math.round((bytes / total) * 100)) : 0;
+  const rowId = String(item.downloadId || item.id);
+  const menuOpen = openItemMenuId === rowId;
+
+  const row = document.createElement('div');
+  row.className = 'download-item';
+
+  const statusText = isActive
+    ? `${formatBytes(bytes)} / ${total > 0 ? formatBytes(total) : '—'} • ${pct}%`
+    : item.state === 'failed'
+      ? 'Download failed'
+      : `${formatBytes(total || bytes)} • Saved in Downloads/${item.fileName}`;
+
+  row.innerHTML = `
+    <div class="download-item-icon">
+      <div class="app-icon-tile" style="background: ${app.gradient}">${app.svg}</div>
+    </div>
+    <div class="download-item-body">
+      <div class="download-item-top">
+        <h4 class="download-item-title">${app.name}</h4>
+        ${isActive ? `<span class="speed-pill">${formatSpeed(item.speedBps)}</span>` : ''}
+      </div>
+      <p class="download-item-meta">${statusText}</p>
+      ${isActive ? `<div class="progress-track"><div class="progress-fill" style="width: ${pct}%"></div></div>` : ''}
+    </div>
+    <div class="download-item-actions">
+      ${!isActive && item.state === 'completed' && isAndroidBridge() ? `<button class="install-pill-btn" type="button">Install</button>` : ''}
+      <div class="menu-anchor">
+        <button class="icon-btn item-more-btn" type="button" aria-label="Options">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="5" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="12" cy="19" r="2" />
+          </svg>
+        </button>
+        <div class="dropdown-menu ${menuOpen ? '' : 'hidden'}" role="menu">
+          ${isActive
+            ? `<button class="menu-item danger" data-item-action="cancel" type="button">Cancel Download</button>`
+            : `${isAndroidBridge() && item.state === 'completed' ? `<button class="menu-item" data-item-action="install" type="button">Install APK</button>` : ''}
+               <button class="menu-item" data-item-action="redownload" type="button">Re-download</button>
+               <button class="menu-item" data-item-action="repo" type="button">Open GitHub Release</button>
+               <button class="menu-item danger" data-item-action="remove" type="button">Remove from List</button>`
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  const installBtn = row.querySelector('.install-pill-btn');
+  if (installBtn) {
+    installBtn.addEventListener('click', () => {
+      if (isAndroidBridge()) window.BgsAndroid.installDownload(item.downloadId);
+    });
+  }
+
+  const moreItemBtn = row.querySelector('.item-more-btn');
+  moreItemBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openItemMenuId = openItemMenuId === rowId ? null : rowId;
+    renderDownloadsView();
+  });
+
+  row.querySelectorAll('[data-item-action]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openItemMenuId = null;
+      handleDownloadItemAction(btn.dataset.itemAction, item, app);
+    });
+  });
+
+  return row;
+}
+
+function handleDownloadItemAction(action, item, app) {
+  if (action === 'cancel' || action === 'remove') {
+    if (isAndroidBridge()) {
+      window.BgsAndroid.cancelDownload(item.downloadId);
+    } else {
+      webDownloads = webDownloads.filter((d) => d.id !== item.id);
+      saveJson(WEB_DOWNLOADS_KEY, webDownloads);
+    }
+    showToast(action === 'cancel' ? 'Download cancelled' : 'Removed from downloads');
+    renderCurrentView();
+    return;
+  }
+  if (action === 'install' && isAndroidBridge()) {
+    window.BgsAndroid.installDownload(item.downloadId);
+    return;
+  }
+  if (action === 'redownload') {
+    startAppDownload(app.id);
+    return;
+  }
+  if (action === 'repo') {
+    window.open(`https://github.com/${GITHUB_OWNER}/${app.repo}/releases/latest`, '_blank', 'noopener,noreferrer');
   }
 }
 
@@ -250,40 +452,120 @@ function closeModal() {
   activeAppId = null;
 }
 
-document.getElementById('downloadBtn').addEventListener('click', () => {
-  if (!activeAppId) return;
-  const app = APPS.find((a) => a.id === activeAppId);
+function startAppDownload(appId) {
+  const app = APPS.find((a) => a.id === appId);
   const rel = app ? getRelease(app) : null;
   if (!rel || !rel.downloadUrl) return;
-  downloadedData[activeAppId] = {
+
+  downloadedData[appId] = {
     tag: rel.tag,
     assetId: rel.assetId || null,
     downloadedAt: new Date().toISOString()
   };
   saveJson(DOWNLOADED_KEY, downloadedData);
-  renderGrid();
-  showToast(`Downloading ${rel.assetName || 'APK'}...`);
+
+  const fileName = rel.assetName || `${app.name}.apk`;
+  if (isAndroidBridge()) {
+    window.BgsAndroid.startDownload(appId, rel.downloadUrl, fileName);
+  } else {
+    webDownloads.unshift({
+      id: `${appId}-${Date.now()}`,
+      appId,
+      fileName,
+      url: rel.downloadUrl,
+      state: 'completed',
+      bytes: rel.size || 0,
+      total: rel.size || 0,
+      startedAt: Date.now()
+    });
+    saveJson(WEB_DOWNLOADS_KEY, webDownloads);
+    const a = document.createElement('a');
+    a.href = rel.downloadUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  renderCurrentView();
+  showToast(`Downloading ${fileName}...`);
+}
+
+document.getElementById('downloadBtn').addEventListener('click', (e) => {
+  if (!activeAppId) return;
+  if (isAndroidBridge()) {
+    e.preventDefault();
+  }
+  startAppDownload(activeAppId);
+  closeModal();
 });
 
 closeModalBtn.addEventListener('click', closeModal);
 modalBackdrop.addEventListener('click', (e) => {
   if (e.target === modalBackdrop) closeModal();
 });
+
+closeAboutBtn.addEventListener('click', () => aboutBackdrop.classList.add('hidden'));
+aboutBackdrop.addEventListener('click', (e) => {
+  if (e.target === aboutBackdrop) aboutBackdrop.classList.add('hidden');
+});
+
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') {
+    closeModal();
+    aboutBackdrop.classList.add('hidden');
+    moreMenu.classList.add('hidden');
+    openItemMenuId = null;
+  }
+});
+
+// Topbar 3-dots menu
+moreBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isHidden = moreMenu.classList.toggle('hidden');
+  moreBtn.setAttribute('aria-expanded', String(!isHidden));
+});
+
+document.addEventListener('click', () => {
+  moreMenu.classList.add('hidden');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  if (openItemMenuId !== null) {
+    openItemMenuId = null;
+    if (currentFilter === 'downloads') renderDownloadsView();
+  }
+});
+
+moreMenu.querySelectorAll('.menu-item').forEach((item) => {
+  item.addEventListener('click', (e) => {
+    e.stopPropagation();
+    moreMenu.classList.add('hidden');
+    const action = item.dataset.action;
+    if (action === 'check-updates') {
+      syncAllReleases(true);
+    } else if (action === 'open-downloads') {
+      setFilter('downloads');
+    } else if (action === 'clear-downloads') {
+      if (isAndroidBridge()) {
+        window.BgsAndroid.clearCompleted();
+      } else {
+        webDownloads = [];
+        saveJson(WEB_DOWNLOADS_KEY, webDownloads);
+      }
+      renderCurrentView();
+      showToast('Cleared completed downloads');
+    } else if (action === 'reset-installed') {
+      downloadedData = {};
+      saveJson(DOWNLOADED_KEY, downloadedData);
+      renderCurrentView();
+      showToast('Reset installed status badges');
+    } else if (action === 'about') {
+      aboutBackdrop.classList.remove('hidden');
+    }
+  });
 });
 
 document.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((t) => {
-      t.classList.remove('active');
-      t.setAttribute('aria-selected', 'false');
-    });
-    tab.classList.add('active');
-    tab.setAttribute('aria-selected', 'true');
-    currentFilter = tab.dataset.filter;
-    renderGrid();
-  });
+  tab.addEventListener('click', () => setFilter(tab.dataset.filter));
 });
 
 async function fetchLatestRelease(app) {
@@ -329,7 +611,7 @@ async function syncAllReleases(manual = false) {
   });
 
   saveJson(CACHE_KEY, releaseData);
-  renderGrid();
+  renderCurrentView();
 
   if (activeAppId) {
     openModal(activeAppId);
@@ -343,6 +625,14 @@ async function syncAllReleases(manual = false) {
     showToast('Checked GitHub for the latest releases');
   }
 }
+
+window.onAndroidDownloadsUpdate = (list) => {
+  androidDownloads = Array.isArray(list) ? list : [];
+  updateTabCounts();
+  if (currentFilter === 'downloads') {
+    renderDownloadsView();
+  }
+};
 
 refreshBtn.addEventListener('click', () => syncAllReleases(true));
 window.syncAllReleases = syncAllReleases;
@@ -366,5 +656,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-renderGrid();
+renderCurrentView();
 syncAllReleases(false);
+if (isAndroidBridge()) {
+  window.BgsAndroid.refreshDownloads();
+}

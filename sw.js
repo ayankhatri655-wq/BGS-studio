@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bgs-art-v2';
+const CACHE_NAME = 'bgs-art-v3';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -19,7 +19,6 @@ self.addEventListener('fetch', (event) => {
   if (event.request.url.includes('api.github.com')) {
     return;
   }
-  // Network-first so app updates appear immediately when online, with offline cache fallback
   event.respondWith(
     fetch(event.request)
       .then((response) => {

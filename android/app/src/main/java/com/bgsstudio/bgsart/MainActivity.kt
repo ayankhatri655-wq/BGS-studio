@@ -7,19 +7,41 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.webkit.DownloadListener
+import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private val appUrl = "https://ayankhatri655-wq.github.io/BGS-studio/"
+    private val prefs by lazy { getSharedPreferences("bgs_art_downloads", Context.MODE_PRIVATE) }
+    private val dm by lazy { getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    private val handler = Handler(Looper.getMainLooper())
+    private val lastBytesMap = mutableMapOf<Long, Pair<Long, Long>>() // downloadId -> (bytes, timeMs)
+    private var polling = false
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            val hasActive = pushDownloadsToWeb()
+            if (hasActive) {
+                handler.postDelayed(this, 600)
+            } else {
+                polling = false
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,8 +55,10 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             loadsImagesAutomatically = true
-            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            cacheMode = WebSettings.LOAD_DEFAULT
         }
+
+        webView.addJavascriptInterface(BgsAndroidBridge(), "BgsAndroid")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -46,16 +70,21 @@ class MainActivity : AppCompatActivity() {
                     return false
                 }
                 if (url.endsWith(".apk", ignoreCase = true)) {
-                    startApkDownload(url, null, null, "application/vnd.android.package-archive")
+                    startApkDownload(null, url, null, null, "application/vnd.android.package-archive")
                     return true
                 }
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 return true
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pushDownloadsToWeb()
+            }
         }
 
         webView.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            startApkDownload(url, userAgent, contentDisposition, mimeType)
+            startApkDownload(null, url, userAgent, contentDisposition, mimeType)
         })
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -75,15 +104,29 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.evaluateJavascript("if (window.syncAllReleases) window.syncAllReleases(false);", null)
+        pushDownloadsToWeb()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(pollRunnable)
+    }
+
+    private fun startPolling() {
+        if (!polling) {
+            polling = true
+            handler.post(pollRunnable)
+        }
     }
 
     private fun startApkDownload(
+        appId: String?,
         url: String,
         userAgent: String?,
         contentDisposition: String?,
         mimeType: String?
-    ) {
-        try {
+    ): Long {
+        return try {
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
             val dmRequest = DownloadManager.Request(Uri.parse(url)).apply {
                 setMimeType(mimeType ?: "application/vnd.android.package-archive")
@@ -95,11 +138,226 @@ class MainActivity : AppCompatActivity() {
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             }
-            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            dm.enqueue(dmRequest)
+            val id = dm.enqueue(dmRequest)
+            val resolvedAppId = appId ?: inferAppId(fileName, url)
+            saveDownloadMeta(id, resolvedAppId, fileName, url)
+            lastBytesMap[id] = 0L to System.currentTimeMillis()
+            startPolling()
             Toast.makeText(this, "Downloading $fileName...", Toast.LENGTH_SHORT).show()
+            id
         } catch (_: Exception) {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            -1L
+        }
+    }
+
+    private fun inferAppId(fileName: String, url: String): String {
+        val text = "$fileName $url".lowercase()
+        return when {
+            "bulky" in text -> "bulky"
+            "delay" in text -> "digital-delay"
+            "object" in text -> "object-remover"
+            "video" in text -> "bgs-video"
+            "reader" in text -> "bgs-reader"
+            "status" in text -> "bgs-status-saver"
+            else -> "unknown"
+        }
+    }
+
+    private fun saveDownloadMeta(id: Long, appId: String, fileName: String, url: String) {
+        val map = JSONObject(prefs.getString("meta", "{}") ?: "{}")
+        map.put(
+            id.toString(),
+            JSONObject().apply {
+                put("appId", appId)
+                put("fileName", fileName)
+                put("url", url)
+                put("startedAt", System.currentTimeMillis())
+            }
+        )
+        prefs.edit().putString("meta", map.toString()).apply()
+    }
+
+    private fun pushDownloadsToWeb(): Boolean {
+        val metaMap = JSONObject(prefs.getString("meta", "{}") ?: "{}")
+        val ids = mutableListOf<Long>()
+        val keys = metaMap.keys()
+        while (keys.hasNext()) {
+            keys.next().toLongOrNull()?.let { ids.add(it) }
+        }
+        if (ids.isEmpty()) {
+            runOnUiThread {
+                webView.evaluateJavascript("window.onAndroidDownloadsUpdate && window.onAndroidDownloadsUpdate([])", null)
+            }
+            return false
+        }
+
+        val query = DownloadManager.Query().setFilterById(*ids.toLongArray())
+        val cursor = dm.query(query)
+        val arr = JSONArray()
+        var hasActive = false
+        val now = System.currentTimeMillis()
+        val foundIds = mutableSetOf<Long>()
+
+        cursor?.use { c ->
+            val idIdx = c.getColumnIndex(DownloadManager.COLUMN_ID)
+            val statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val bytesIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+
+            while (c.moveToNext()) {
+                val id = c.getLong(idIdx)
+                foundIds.add(id)
+                val statusCode = c.getInt(statusIdx)
+                val bytes = c.getLong(bytesIdx).coerceAtLeast(0L)
+                val total = c.getLong(totalIdx).coerceAtLeast(0L)
+                val meta = metaMap.optJSONObject(id.toString()) ?: JSONObject()
+
+                val prev = lastBytesMap[id]
+                var speedBps = 0L
+                if (statusCode == DownloadManager.STATUS_RUNNING && prev != null) {
+                    val dtMs = (now - prev.second).coerceAtLeast(1L)
+                    val dBytes = (bytes - prev.first).coerceAtLeast(0L)
+                    speedBps = (dBytes * 1000L) / dtMs
+                }
+                lastBytesMap[id] = bytes to now
+
+                val state = when (statusCode) {
+                    DownloadManager.STATUS_RUNNING -> {
+                        hasActive = true
+                        "downloading"
+                    }
+                    DownloadManager.STATUS_PENDING -> {
+                        hasActive = true
+                        "downloading"
+                    }
+                    DownloadManager.STATUS_PAUSED -> {
+                        hasActive = true
+                        "paused"
+                    }
+                    DownloadManager.STATUS_SUCCESSFUL -> "completed"
+                    else -> "failed"
+                }
+
+                arr.put(
+                    JSONObject().apply {
+                        put("downloadId", id)
+                        put("appId", meta.optString("appId", "unknown"))
+                        put("fileName", meta.optString("fileName", "app.apk"))
+                        put("url", meta.optString("url", ""))
+                        put("startedAt", meta.optLong("startedAt", now))
+                        put("state", state)
+                        put("bytes", bytes)
+                        put("total", total)
+                        put("speedBps", speedBps)
+                    }
+                )
+            }
+        }
+
+        // Remove stale IDs no longer in DownloadManager
+        var changed = false
+        for (id in ids) {
+            if (!foundIds.contains(id)) {
+                metaMap.remove(id.toString())
+                changed = true
+            }
+        }
+        if (changed) {
+            prefs.edit().putString("meta", metaMap.toString()).apply()
+        }
+
+        val jsonStr = arr.toString()
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.onAndroidDownloadsUpdate && window.onAndroidDownloadsUpdate($jsonStr)",
+                null
+            )
+        }
+        return hasActive
+    }
+
+    inner class BgsAndroidBridge {
+        @JavascriptInterface
+        fun startDownload(appId: String, url: String, fileName: String) {
+            runOnUiThread {
+                startApkDownload(
+                    appId,
+                    url,
+                    null,
+                    "attachment; filename=\"$fileName\"",
+                    "application/vnd.android.package-archive"
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun refreshDownloads() {
+            runOnUiThread {
+                val active = pushDownloadsToWeb()
+                if (active) startPolling()
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelDownload(downloadId: Long) {
+            runOnUiThread {
+                dm.remove(downloadId)
+                val metaMap = JSONObject(prefs.getString("meta", "{}") ?: "{}")
+                metaMap.remove(downloadId.toString())
+                prefs.edit().putString("meta", metaMap.toString()).apply()
+                lastBytesMap.remove(downloadId)
+                pushDownloadsToWeb()
+            }
+        }
+
+        @JavascriptInterface
+        fun clearCompleted() {
+            runOnUiThread {
+                val metaMap = JSONObject(prefs.getString("meta", "{}") ?: "{}")
+                val keys = metaMap.keys()
+                val toRemove = mutableListOf<String>()
+                while (keys.hasNext()) {
+                    toRemove.add(keys.next())
+                }
+                for (k in toRemove) {
+                    val id = k.toLongOrNull() ?: continue
+                    val q = DownloadManager.Query().setFilterById(id)
+                    dm.query(q)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val st = c.getInt(c.getColumnIndex(DownloadManager.COLUMN_STATUS))
+                            if (st == DownloadManager.STATUS_SUCCESSFUL || st == DownloadManager.STATUS_FAILED) {
+                                metaMap.remove(k)
+                            }
+                        } else {
+                            metaMap.remove(k)
+                        }
+                    }
+                }
+                prefs.edit().putString("meta", metaMap.toString()).apply()
+                pushDownloadsToWeb()
+            }
+        }
+
+        @JavascriptInterface
+        fun installDownload(downloadId: Long) {
+            runOnUiThread {
+                try {
+                    val uri = dm.getUriForDownloadedFile(downloadId)
+                    if (uri == null) {
+                        Toast.makeText(this@MainActivity, "File not found in Downloads", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Open your Downloads folder to install", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 }
