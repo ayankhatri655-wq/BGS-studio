@@ -1,0 +1,17 @@
+{
+  "name": "BGS Art — App Hub",
+  "short_name": "BGS Art",
+  "description": "Official BGS Studio app hub to browse, update, and download BGS Android apps directly from GitHub Releases.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
