@@ -332,6 +332,7 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             metaMap.remove(k)
                         }
+                        Unit
                     }
                 }
                 prefs.edit().putString("meta", metaMap.toString()).apply()
