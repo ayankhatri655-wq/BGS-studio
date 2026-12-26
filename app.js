@@ -42,7 +42,7 @@ const APPS = [
     category: 'Photo AI',
     description: 'Remove unwanted objects cleanly from photos.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v1.0.2',
       assetName: 'Object-Remover.apk',
       size: 300118704,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Object-remover/releases/latest/download/Object-Remover.apk'
@@ -57,7 +57,7 @@ const APPS = [
     category: 'Media',
     description: 'Smooth video player & media toolkit.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v1.1.1',
       assetName: 'BGS-Video.apk',
       size: 223073461,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-video/releases/latest/download/BGS-Video.apk'
@@ -72,7 +72,7 @@ const APPS = [
     category: 'Reading',
     description: 'Fast, distraction-free document & book reader.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v1.0.2',
       assetName: 'BGS-Reader.apk',
       size: 74132473,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-reader/releases/latest/download/BGS-Reader.apk'
@@ -87,7 +87,7 @@ const APPS = [
     category: 'Social',
     description: 'Save and organize statuses in one tap.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v1.0.2',
       assetName: 'BGS-Status-Saver.apk',
       size: 22205345,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-status-saver/releases/latest/download/BGS-Status-Saver.apk'
@@ -102,7 +102,7 @@ const APPS = [
     category: 'Focus',
     description: 'Stay focused, build habits, and regain your time.',
     fallback: {
-      tag: 'v1.0.1',
+      tag: 'v1.0.2',
       assetName: 'Cadence.apk',
       size: 15000000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Regain/releases/latest/download/Cadence.apk'
@@ -111,13 +111,28 @@ const APPS = [
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
   },
   {
+    id: 'bgs-audio',
+    name: 'BGS Audio',
+    repo: 'BGS-audio',
+    category: 'Audio',
+    description: 'On-device AI voice studio — cloning, speech, dubbing, dictation & audiobooks.',
+    fallback: {
+      tag: 'v1.0.0',
+      assetName: 'BGS-Audio.apk',
+      size: 120000000,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-audio/releases/latest/download/BGS-Audio.apk'
+    },
+    gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10v4"/><path d="M9 6v12"/><path d="M13 3v18"/><path d="M17 7v10"/><path d="M21 10v4"/></svg>`
+  },
+  {
     id: 'bgs-art',
     name: 'BGS Art',
     repo: 'BGS-studio',
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.6',
+      tag: 'v1.0.8',
       assetName: 'BGS-Art.apk',
       size: 3200000,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
