@@ -25,9 +25,9 @@ const APPS = [
     name: 'Digital Delay MAX',
     repo: 'Digital-delay-experiment-',
     category: 'Audio',
-    description: 'Real-time digital audio delay & FX experiment.',
+    description: 'Real-time digital audio delay, 10-band EQ & volume booster.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v2.0.1',
       assetName: 'DigitalDelayMAX.apk',
       size: 8038238,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Digital-delay-experiment-/releases/latest/download/DigitalDelayMAX.apk'
