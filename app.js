@@ -12,9 +12,9 @@ const APPS = [
     category: 'Utility',
     description: 'Bulk tools & productivity companion app.',
     fallback: {
-      tag: 'latest',
+      tag: 'v1.2.0',
       assetName: 'Bulky.apk',
-      size: 31650231,
+      size: 31654927,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Bulky/releases/latest/download/Bulky.apk'
     },
     gradient: 'linear-gradient(135deg, #f97316, #ea580c)',
@@ -29,7 +29,7 @@ const APPS = [
     fallback: {
       tag: 'v2.0.1',
       assetName: 'DigitalDelayMAX.apk',
-      size: 8038238,
+      size: 8599058,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Digital-delay-experiment-/releases/latest/download/DigitalDelayMAX.apk'
     },
     gradient: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
@@ -44,7 +44,7 @@ const APPS = [
     fallback: {
       tag: 'v1.0.2',
       assetName: 'Object-Remover.apk',
-      size: 300118704,
+      size: 300593009,
       downloadUrl: 'https://github.com/ayankhatri655-wq/Object-remover/releases/latest/download/Object-Remover.apk'
     },
     gradient: 'linear-gradient(135deg, #ec4899, #be185d)',
@@ -57,9 +57,9 @@ const APPS = [
     category: 'Media',
     description: 'Smooth video player & media toolkit.',
     fallback: {
-      tag: 'v1.1.1',
+      tag: 'v1.1.2',
       assetName: 'BGS-Video.apk',
-      size: 223073461,
+      size: 223662478,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-video/releases/latest/download/BGS-Video.apk'
     },
     gradient: 'linear-gradient(135deg, #06b6d4, #2563eb)',
@@ -74,7 +74,7 @@ const APPS = [
     fallback: {
       tag: 'v1.0.2',
       assetName: 'BGS-Reader.apk',
-      size: 74132473,
+      size: 74242359,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-reader/releases/latest/download/BGS-Reader.apk'
     },
     gradient: 'linear-gradient(135deg, #10b981, #059669)',
@@ -89,7 +89,7 @@ const APPS = [
     fallback: {
       tag: 'v1.0.2',
       assetName: 'BGS-Status-Saver.apk',
-      size: 22205345,
+      size: 22761453,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-status-saver/releases/latest/download/BGS-Status-Saver.apk'
     },
     gradient: 'linear-gradient(135deg, #14b8a6, #0d9488)',
@@ -98,14 +98,14 @@ const APPS = [
   {
     id: 'cadence',
     name: 'Cadence',
-    repo: 'Regain',
+    repo: 'Cadence',
     category: 'Focus',
     description: 'Stay focused, build habits, and regain your time.',
     fallback: {
       tag: 'v1.0.2',
       assetName: 'Cadence.apk',
-      size: 15000000,
-      downloadUrl: 'https://github.com/ayankhatri655-wq/Regain/releases/latest/download/Cadence.apk'
+      size: 18912880,
+      downloadUrl: 'https://github.com/ayankhatri655-wq/Cadence/releases/latest/download/Cadence.apk'
     },
     gradient: 'linear-gradient(135deg, #f59e0b, #d97706)',
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
@@ -117,9 +117,9 @@ const APPS = [
     category: 'Audio',
     description: 'On-device AI voice studio — cloning, speech, dubbing, dictation & audiobooks.',
     fallback: {
-      tag: 'v1.0.0',
+      tag: 'v1.0.1',
       assetName: 'BGS-Audio.apk',
-      size: 120000000,
+      size: 154587522,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-audio/releases/latest/download/BGS-Audio.apk'
     },
     gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)',
@@ -132,9 +132,9 @@ const APPS = [
     category: 'App Hub',
     description: 'Official BGS Studio app hub & updater.',
     fallback: {
-      tag: 'v1.0.8',
+      tag: 'v1.0.9',
       assetName: 'BGS-Art.apk',
-      size: 3200000,
+      size: 4928026,
       downloadUrl: 'https://github.com/ayankhatri655-wq/BGS-studio/releases/latest/download/BGS-Art.apk'
     },
     gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)',
